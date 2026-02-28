@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SOP - 2º ETA | Sistema de Controle de Prontidão</title>
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;900&display=swap" rel="stylesheet">
+    
+    <style>
+        body { font-family: 'Inter', sans-serif; background-color: #0b1120; overflow: hidden; }
+        .custom-scrollbar::-webkit-scrollbar { width: 5px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #1e293b; border-radius: 10px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #334155; }
+        @keyframes fade-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        .animate-in { animation: fade-in 0.4s ease-out forwards; }
+        .metric-glow:hover { box-shadow: 0 0 20px rgba(14, 165, 233, 0.2); transform: translateY(-2px); }
+        .profile-border { border: 3px solid rgba(56, 189, 248, 0.5); box-shadow: 0 0 25px rgba(56, 189, 248, 0.3); }
+        .img-container { background: #1a2236; position: relative; }
+        .img-fallback { background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%); display: flex; flex-direction: column; align-items: center; justify-content: center; }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useMemo, useEffect } = React;
+
+        const Icon = ({ name, size = 20, className = "" }) => {
+            const icons = {
+                dashboard: <React.Fragment><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></React.Fragment>,
+                file: <React.Fragment><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></React.Fragment>,
+                alert: <React.Fragment><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></React.Fragment>,
+                clock: <React.Fragment><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></React.Fragment>,
+                check: <polyline points="20 6 9 17 4 12"/>,
+                plane: <path d="M17.8 19.2L16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.3c.4-.2.6-.6.5-1.1z"/>,
+                shield: <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>,
+                square: <rect x="3" y="3" width="18" height="18" rx="2" ry="2"/>,
+                checkSquare: <React.Fragment><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></React.Fragment>,
+                search: <React.Fragment><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></React.Fragment>,
+                arrow: <React.Fragment><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></React.Fragment>,
+                user: <React.Fragment><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></React.Fragment>
+            };
+            return (
+                <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+                    {icons[name] || icons.dashboard}
+                </svg>
+            );
+        };
+
+        const MetricCard = ({ icon, label, value, color, active, onClick }) => (
+            <button 
+                onClick={onClick}
+                className={`bg-[#1a2236]/40 border p-6 rounded-[2rem] shadow-xl text-left flex flex-col w-full relative overflow-hidden transition-all metric-glow ${active ? 'border-sky-500 ring-2 ring-sky-500/20 shadow-sky-500/10' : 'border-slate-800 hover:border-slate-700'}`}
+            >
+                <div className={`p-4 bg-[#0b1120]/80 rounded-2xl w-fit mb-6 ${color} border border-slate-800`}>
+                    {icon}
+                </div>
+                <p className="text-slate-500 text-[10px] font-black uppercase tracking-[0.2em] mb-1.5">{label}</p>
+                <p className="text-3xl font-black text-white tracking-tighter">{value}</p>
+            </button>
+        );
+
+        const App = () => {
+            const [tasks, setTasks] = useState([]);
+            const [activeTab, setActiveTab] = useState('dashboard');
+            const [taskFilter, setTaskFilter] = useState('all'); 
+            const [searchTerm, setSearchTerm] = useState('');
+            const [imgStatus, setImgStatus] = useState('loading'); 
+
+            const unitInfo = {
+                name: "2º ETA",
+                callsign: "PASTOR",
+                location: "BANT - Parnamirim/RN",
+                aircrafts: ["C-95 Bandeirante", "C-97 Brasília", "C-98 Caravan"],
+                patchUrl: "https://drive.google.com/uc?export=view&id=1zXiJxg-H_7M66JeG1AgEqxhxBAAd5dvm"
+            };
+
+            const initialTasks = [
+                { id: "1", title: 'Envio do PAOP 2026 p/ revisão da Base', deadline: '2026-02-15', resp: 'UAe', ref: 'LEG 03C', cat: 'LEG 03C', status: 'pending', priority: 'high' },
+                { id: "2", title: 'Revisão do PAOP pela SAD', deadline: '2026-02-25', resp: 'SAD', ref: 'LEG 03C', cat: 'LEG 03C', status: 'pending', priority: 'medium' },
+                { id: "3", title: 'Envio do PAOP 2026 ao COMPREP', deadline: '2026-03-05', resp: 'Base', ref: 'LEG 03C', cat: 'LEG 03C', status: 'pending', priority: 'high' },
+                { id: "4", title: 'Análise PAOP pelo COMPREP (DPO)', deadline: '2026-03-25', resp: 'DPO/SPOA', ref: 'LEG 03C', cat: 'LEG 03C', status: 'pending', priority: 'medium' },
+                { id: "5", title: 'Correção do PAOP (após solicitação)', deadline: '2026-04-01', resp: 'Base', ref: 'LEG 03C', cat: 'LEG 03C', status: 'pending', priority: 'high' },
+                { id: "6", title: 'Atualização/Registro Mensal PAOP', deadline: '2026-03-01', resp: 'Sec. Ops', ref: 'LEG 03C', cat: 'LEG 03C', status: 'pending', priority: 'medium' },
+                { id: "7", title: 'Envio Relatório Mensal GPAer', deadline: '2026-03-01', resp: 'Sec. Ops', ref: 'LEG 03C', cat: 'LEG 03C', status: 'pending', priority: 'medium' },
+                { id: "8", title: 'Análise qualitativa do PAOP', deadline: '2026-03-02', resp: 'SAD', ref: 'LEG 03C', cat: 'LEG 03C', status: 'pending', priority: 'low' },
+                { id: "9", title: 'Conferência relatórios no sistema', deadline: '2026-03-03', resp: 'Gerentes Ops', ref: 'LEG 03C', cat: 'LEG 03C', status: 'pending', priority: 'low' },
+                { id: "10", title: 'Inserção Relatório Anual PAOP 2026', deadline: '2027-01-15', resp: 'UAe', ref: 'LEG 03C', cat: 'LEG 03C', status: 'pending', priority: 'medium' },
+                { id: "11", title: 'Membros permanentes do COI', deadline: '2026-03-01', resp: 'UAe', ref: 'OPR 01B', cat: 'OPR 01B', status: 'pending', priority: 'medium' },
+                { id: "12", title: 'Convocação de COI (após evento)', deadline: '2026-05-10', resp: 'Cmt UAe', ref: 'OPR 01B', cat: 'OPR 01B', status: 'pending', priority: 'high' },
+                { id: "13", title: 'COI Avaliação Desempenho Anual', deadline: '2026-11-23', resp: 'UAe', ref: 'OPR 01B', cat: 'OPR 01B', status: 'pending', priority: 'high' },
+                { id: "14", title: 'Envio de Atas COI para o GOP', deadline: '2026-11-30', resp: 'UAe', ref: 'OPR 01B', cat: 'OPR 01B', status: 'pending', priority: 'medium' },
+                { id: "15", title: 'Restituição Ata COI pela Base', deadline: '2026-12-10', resp: 'Base', ref: 'OPR 01B', cat: 'OPR 01B', status: 'pending', priority: 'low' },
+                { id: "16", title: 'Propostas Reuniões Doutrinárias', deadline: '2026-06-01', resp: 'Bases', ref: 'OPR 17C', cat: 'OPR 17C', status: 'pending', priority: 'low' },
+                { id: "17", title: 'Despacho agenda Reunião Doutrinária', deadline: '2026-06-15', resp: 'Coord.', ref: 'OPR 17C', cat: 'OPR 17C', status: 'pending', priority: 'medium' },
+                { id: "18", title: 'Divulgação agenda Reunião Dout.', deadline: '2026-06-25', resp: 'SPOA', ref: 'OPR 17C', cat: 'OPR 17C', status: 'pending', priority: 'low' },
+                { id: "19", title: 'Entrega Ata Reunião Doutrinária', deadline: '2026-07-15', resp: 'Coord.', ref: 'OPR 17C', cat: 'OPR 17C', status: 'pending', priority: 'medium' },
+                { id: "20", title: 'Despacho aprovação Ata Reunião', deadline: '2026-07-20', resp: 'Coord.', ref: 'OPR 17C', cat: 'OPR 17C', status: 'pending', priority: 'low' },
+                { id: "21", title: 'Envio anual do PAD (SPOA/SPOT)', deadline: '2026-03-31', resp: 'SPOA/SPOT', ref: 'OPR 18C', cat: 'OPR 18C', status: 'pending', priority: 'high' },
+                { id: "22", title: 'Roteiro VPPO à Base (10 dias antes)', deadline: '2026-08-05', resp: 'Oficiais', ref: 'OPR 31B', cat: 'OPR 31B', status: 'pending', priority: 'high' },
+                { id: "23", title: 'Envio Ofício resultados VPPO', deadline: '2026-09-15', resp: 'Base', ref: 'OPR 31B', cat: 'OPR 31B', status: 'pending', priority: 'medium' },
+                { id: "24", title: 'RELFIN UAe/Inf p/ Base Diretora', deadline: '2026-10-15', resp: 'UAe/UInf', ref: 'LEG 05D', cat: 'LEG 05D', status: 'pending', priority: 'medium' },
+                { id: "25", title: 'RELFIN Base Aérea para SPOA', deadline: '2026-11-01', resp: 'Base', ref: 'LEG 05D', cat: 'LEG 05D', status: 'pending', priority: 'medium' },
+                { id: "26", title: 'Marco Destaque Operacional', deadline: '2026-04-30', resp: 'COMPREP', ref: 'PES 03B', cat: 'PES 03B', status: 'pending', priority: 'medium' },
+                { id: "27", title: 'Encaminhamento Fichas Destaque', deadline: '2026-05-30', resp: 'UAe/OMs', ref: 'PES 03B', cat: 'PES 03B', status: 'pending', priority: 'high' },
+                { id: "28", title: 'Ofício conclusão FAAD (HOPE) 2026', deadline: '2027-01-30', resp: 'GOP', ref: 'PES 07D', cat: 'PES 07D', status: 'pending', priority: 'high' },
+                { id: "29", title: 'Trâmite dados HOPE (Desligamento)', deadline: '2026-04-15', resp: 'UAe', ref: 'PES 07D', cat: 'PES 07D', status: 'pending', priority: 'medium' }
+            ];
+
+            useEffect(() => {
+                setTasks(initialTasks);
+            }, []);
+
+            const toggleTask = (id) => {
+                setTasks(prev => prev.map(t => t.id === id ? { ...t, status: t.status === 'completed' ? 'pending' : 'completed' } : t));
+            };
+
+            const stats = useMemo(() => {
+                const total = tasks.length;
+                const completed = tasks.filter(t => t.status === 'completed').length;
+                const urgent = tasks.filter(t => t.status !== 'completed' && t.priority === 'high').length;
+                const pending = total - completed;
+                const readiness = Math.round((completed / total) * 100) || 0;
+                return { pending, urgent, completed, readiness };
+            }, [tasks]);
+
+            const filteredTasks = useMemo(() => {
+                let filtered = tasks.filter(t => 
+                    t.title.toLowerCase().includes(searchTerm.toLowerCase()) || 
+                    t.ref.toLowerCase().includes(searchTerm.toLowerCase())
+                );
+
+                if (taskFilter === 'high') filtered = filtered.filter(t => t.priority === 'high' && t.status !== 'completed');
+                if (taskFilter === 'pending') filtered = filtered.filter(t => t.status !== 'completed');
+                if (taskFilter === 'completed') filtered = filtered.filter(t => t.status === 'completed');
+
+                return filtered.sort((a,b) => new Date(a.deadline) - new Date(b.deadline));
+            }, [tasks, taskFilter, searchTerm]);
+
+            return (
+                <div className="min-h-screen flex text-slate-200 selection:bg-sky-500/30">
+                    {/* Sidebar: CÉLULA DE DOUTRINA */}
+                    <aside className="w-72 bg-[#1a2236] border-r border-slate-800 flex flex-col hidden lg:flex shadow-2xl z-20 overflow-y-auto custom-scrollbar">
+                        <div className="p-8 text-center flex flex-col items-center text-left">
+                            <div className="relative w-32 h-32 rounded-full flex items-center justify-center border-2 border-slate-700 overflow-hidden shadow-inner p-1 mb-5 profile-border img-container">
+                                {imgStatus === 'error' && (
+                                    <div className="img-fallback absolute inset-0">
+                                        <Icon name="user" size={48} className="text-sky-500 mb-1" />
+                                        <span className="text-[10px] font-black uppercase tracking-widest text-sky-400">SOP</span>
+                                    </div>
+                                )}
+                                <img 
+                                    src={unitInfo.patchUrl} 
+                                    alt="Identidade Visual" 
+                                    className={`w-full h-full object-cover rounded-full transition-opacity duration-700 ${imgStatus === 'success' ? 'opacity-100' : 'opacity-0 absolute'}`}
+                                    onLoad={() => setImgStatus('success')}
+                                    onError={() => setImgStatus('error')}
+                                />
+                                {imgStatus === 'loading' && (
+                                    <div className="absolute inset-0 flex items-center justify-center bg-[#1a2236]">
+                                        <div className="w-6 h-6 border-2 border-sky-500 border-t-transparent rounded-full animate-spin"></div>
+                                    </div>
+                                )}
+                            </div>
+                            <h1 className="font-black text-xl text-white uppercase tracking-tighter leading-none">{unitInfo.name}</h1>
+                            <p className="text-sky-400 text-[10px] font-bold tracking-[0.4em] mt-3 italic uppercase opacity-80 leading-none">CÉLULA DE DOUTRINA</p>
+                        </div>
+                        <nav className="flex-1 px-4 space-y-1 mt-4">
+                            <button 
+                                onClick={() => { setActiveTab('dashboard'); setTaskFilter('all'); }} 
+                                className={`w-full flex items-center gap-4 px-6 py-4 rounded-2xl transition-all border ${activeTab === 'dashboard' ? 'bg-sky-600 border-sky-500 text-white shadow-xl shadow-sky-900/40 translate-x-1' : 'border-transparent text-slate-500 hover:text-slate-200 hover:bg-slate-800/40 hover:translate-x-1'}`}
+                            >
+                                <Icon name="dashboard" size={18} />
+                                <span className="text-[10px] font-black uppercase tracking-widest text-left">ESTADO DE PRONTIDÃO</span>
+                            </button>
+                            <button 
+                                onClick={() => setActiveTab('manifesto')} 
+                                className={`w-full flex items-center gap-4 px-6 py-4 rounded-2xl transition-all border ${activeTab === 'manifesto' ? 'bg-sky-600 border-sky-500 text-white shadow-xl shadow-sky-900/40 translate-x-1' : 'border-transparent text-slate-500 hover:text-slate-200 hover:bg-slate-800/40 hover:translate-x-1'}`}
+                            >
+                                <Icon name="file" size={18} />
+                                <span className="text-[10px] font-black uppercase tracking-widest text-left">MANIFESTO NOPREP</span>
+                            </button>
+                        </nav>
+                        <div className="p-6 mt-auto">
+                            <div className="bg-[#0b1120]/60 rounded-2xl p-5 border border-slate-800 backdrop-blur-sm">
+                                <div className="flex justify-between items-end mb-2 text-sky-400 font-black text-left">
+                                    <span className="text-xl tracking-tighter">{stats.readiness}%</span>
+                                    <span className="text-[10px] uppercase tracking-widest opacity-60 leading-none text-right">PRONTIDÃO</span>
+                                </div>
+                                <div className="w-full bg-slate-800 h-1.5 rounded-full overflow-hidden">
+                                    <div className="bg-gradient-to-r from-sky-600 to-sky-400 h-full transition-all duration-700" style={{ width: `${stats.readiness}%` }}></div>
+                                </div>
+                            </div>
+                        </div>
+                    </aside>
+
+                    {/* Main Content */}
+                    <main className="flex-1 flex flex-col max-h-screen overflow-hidden text-left bg-[#0b1120]">
+                        <header className="bg-[#1a2236]/90 backdrop-blur-md border-b border-slate-800 px-10 py-5 flex items-center justify-between shrink-0 z-10 shadow-lg text-left">
+                            <div className="flex items-center gap-5 text-left">
+                                <div className="bg-sky-500/10 p-2.5 rounded-xl border border-sky-500/20 shadow-inner text-sky-400">
+                                    <Icon name="shield" size={24} />
+                                </div>
+                                <div>
+                                    <h2 className="text-[10px] font-black text-slate-500 uppercase tracking-[0.2em] mb-1 leading-none text-left">SOP - 2º ETA</h2>
+                                    <p className="text-xl font-bold text-white tracking-tight italic leading-none uppercase text-left">SISTEMA DE CONTROLE OPERACIONAL</p>
+                                </div>
+                            </div>
+                            <div className="flex items-center gap-4">
+                                <div className="relative group min-w-[320px]">
+                                    <Icon name="search" size={14} className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-500" />
+                                    <input 
+                                        type="text" 
+                                        placeholder="BUSCAR GATILHO OU NOPREP..." 
+                                        value={searchTerm}
+                                        onChange={(e) => setSearchTerm(e.target.value)}
+                                        className="w-full bg-slate-900/60 border border-slate-800 rounded-xl py-2.5 pl-12 pr-4 text-[10px] font-black text-slate-200 focus:outline-none focus:border-sky-500 focus:ring-1 focus:ring-sky-500/20 transition-all uppercase tracking-widest"
+                                    />
+                                </div>
+                            </div>
+                        </header>
+
+                        <div className="flex-1 overflow-y-auto p-10 space-y-10 custom-scrollbar animate-in text-left">
+                            {activeTab === 'dashboard' ? (
+                                <>
+                                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8 text-left">
+                                        <MetricCard 
+                                            label="ALTA PRIORIDADE (GATILHOS)" 
+                                            value={stats.urgent} 
+                                            icon={<Icon name="alert" size={24}/>} 
+                                            color="text-rose-500" 
+                                            active={taskFilter === 'high'}
+                                            onClick={() => setTaskFilter(taskFilter === 'high' ? 'all' : 'high')}
+                                        />
+                                        <MetricCard 
+                                            label="PENDÊNCIAS TÉCNICAS" 
+                                            value={stats.pending} 
+                                            icon={<Icon name="clock" size={24}/>} 
+                                            color="text-amber-500" 
+                                            active={taskFilter === 'pending'}
+                                            onClick={() => setTaskFilter(taskFilter === 'pending' ? 'all' : 'pending')}
+                                        />
+                                        <MetricCard 
+                                            label="GATILHOS CONCLUÍDOS" 
+                                            value={stats.completed} 
+                                            icon={<Icon name="check" size={24}/>} 
+                                            color="text-emerald-500" 
+                                            active={taskFilter === 'completed'}
+                                            onClick={() => setTaskFilter(taskFilter === 'completed' ? 'all' : 'completed')}
+                                        />
+                                    </div>
+
+                                    <div className="grid grid-cols-1 xl:grid-cols-3 gap-10 text-left">
+                                        <div className="xl:col-span-2 space-y-6 text-left">
+                                            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 text-left">
+                                                <h3 className="text-lg font-black text-white flex items-center gap-4 uppercase tracking-tight text-left leading-none text-left">
+                                                    <div className="w-1.5 h-6 bg-sky-500 rounded-full shadow-[0_0_10px_#0ea5e9]"></div>
+                                                    Controle de NOPREP's - Pastor
+                                                </h3>
+                                                <div className="flex items-center gap-1.5 p-1 bg-slate-900/60 rounded-xl border border-slate-800 self-start">
+                                                    <button onClick={() => setTaskFilter('all')} className={`px-4 py-1.5 rounded-lg text-[9px] font-black uppercase transition-all ${taskFilter === 'all' ? 'bg-sky-600 text-white shadow-lg shadow-sky-900/40' : 'text-slate-500 hover:text-slate-300'}`}>TUDO</button>
+                                                    <button onClick={() => setTaskFilter('high')} className={`px-4 py-1.5 rounded-lg text-[9px] font-black uppercase transition-all ${taskFilter === 'high' ? 'bg-rose-600 text-white shadow-lg shadow-rose-900/40' : 'text-slate-500 hover:text-slate-300'}`}>CRÍTICO</button>
+                                                    <button onClick={() => setTaskFilter('pending')} className={`px-4 py-1.5 rounded-lg text-[9px] font-black uppercase transition-all ${taskFilter === 'pending' ? 'bg-amber-600 text-white shadow-lg shadow-amber-900/40' : 'text-slate-500 hover:text-slate-300'}`}>PENDENTE</button>
+                                                </div>
+                                            </div>
+
+                                            <div className="space-y-4 text-left">
+                                                {filteredTasks.length > 0 ? filteredTasks.slice(0, 10).map(task => (
+                                                    <div key={task.id} className="flex items-center gap-6 p-5 rounded-3xl bg-[#1a2236]/30 border border-slate-800/60 hover:border-sky-500/50 transition-all group shadow-lg text-left">
+                                                        <div className={`w-14 h-14 rounded-2xl flex items-center justify-center shrink-0 shadow-inner ${task.priority === 'high' ? 'bg-rose-500/10 text-rose-500 border border-rose-500/20' : 'bg-sky-500/10 text-sky-400 border border-sky-500/20'}`}>
+                                                            <Icon name="file" size={24} />
+                                                        </div>
+                                                        <div className="flex-1 min-w-0 text-left">
+                                                            <div className="flex items-center gap-3 mb-1.5 text-left">
+                                                                <span className={`text-[9px] font-black uppercase px-2 py-0.5 rounded-lg border tracking-widest leading-none ${task.priority === 'high' ? 'bg-rose-500/10 text-rose-500 border-rose-500/20' : 'bg-sky-500/10 text-sky-400 border-sky-500/20'}`}>{task.cat}</span>
+                                                                <span className="text-[10px] font-bold text-slate-500 uppercase tracking-widest leading-none italic text-left">{task.ref}</span>
+                                                            </div>
+                                                            <h4 className="font-bold text-lg text-slate-200 truncate text-left leading-tight mb-1 uppercase tracking-tight text-left">{task.title}</h4>
+                                                            <p className="text-[10px] text-slate-500 font-bold uppercase tracking-widest text-left leading-none italic text-left">ORG. RESPONSÁVEL: {task.resp}</p>
+                                                        </div>
+                                                        <div className="text-right px-4 hidden sm:block min-w-[140px] text-left">
+                                                            <p className="text-[10px] font-black text-slate-500 uppercase mb-1 tracking-tighter text-left leading-none text-left">LIMITE OPERACIONAL</p>
+                                                            <p className="text-sm font-black text-sky-500 text-left leading-none tracking-tighter text-left">{new Date(task.deadline).toLocaleDateString('pt-PT')}</p>
+                                                        </div>
+                                                        <button 
+                                                            onClick={() => toggleTask(task.id)} 
+                                                            className={`p-3 rounded-2xl transition-all border ${task.status === 'completed' ? 'text-emerald-500 bg-emerald-500/10 border-emerald-500/30 shadow-[0_0_10px_rgba(16,185,129,0.2)]' : 'text-slate-700 hover:text-sky-500 hover:bg-sky-500/10 border-transparent'}`}
+                                                        >
+                                                            <Icon name={task.status === 'completed' ? 'checkSquare' : 'square'} size={24} />
+                                                        </button>
+                                                    </div>
+                                                )) : (
+                                                    <div className="py-24 flex flex-col items-center justify-center opacity-30 text-left">
+                                                        <Icon name="file" size={48} className="mb-4 text-left text-left" />
+                                                        <p className="font-black uppercase tracking-[0.3em] text-[10px] text-left">NENHUM GATILHO IDENTIFICADO NO FILTRO</p>
+                                                    </div>
+                                                )}
+                                            </div>
+                                        </div>
+
+                                        <div className="space-y-8 text-left">
+                                            <div className="bg-[#1a2236]/60 rounded-[2.5rem] p-8 border border-slate-800 shadow-2xl backdrop-blur-sm text-left">
+                                                <h4 className="text-[10px] font-black text-slate-500 uppercase tracking-[0.2em] mb-8 text-left leading-none text-left">MEIOS AÉREOS DISPONÍVEIS</h4>
+                                                <div className="space-y-4 text-left">
+                                                    {unitInfo.aircrafts.map((ac, idx) => (
+                                                        <div key={idx} className="flex items-center justify-between p-4 bg-[#0b1120]/40 rounded-2xl border border-slate-800/50 text-left hover:border-sky-500/30 transition-colors text-left">
+                                                            <div className="flex items-center gap-4 text-slate-200 text-left text-left">
+                                                                <div className="bg-sky-500/10 p-2 rounded-lg text-sky-500 text-left text-left">
+                                                                    <Icon name="plane" size={16} />
+                                                                </div>
+                                                                <span className="text-xs font-black text-left leading-none text-left">{ac}</span>
+                                                            </div>
+                                                            <div className="text-[8px] font-black px-3 py-1.5 rounded-lg border border-emerald-500/20 bg-emerald-500/10 text-emerald-400 uppercase text-left leading-none tracking-widest text-left">PRONTO</div>
+                                                        </div>
+                                                    ))}
+                                                </div>
+                                            </div>
+                                            <div className="p-8 bg-sky-500/5 border border-sky-500/10 rounded-[2.5rem] text-left shadow-xl text-left">
+                                                <p className="text-[10px] font-black text-sky-500 uppercase tracking-[0.3em] mb-3 text-left leading-none text-left">CONSCIÊNCIA SITUACIONAL</p>
+                                                <p className="text-xs text-slate-300 leading-relaxed text-left font-bold italic mb-4 uppercase tracking-tight text-left">"LANÇAR, SUPRIR, RESGATAR"</p>
+                                                <p className="text-[9px] text-slate-500 leading-relaxed text-left uppercase tracking-widest font-bold text-left text-left">CICLO OPERACIONAL 2026 ATUALIZADO CONFORME NOPREP PES 07D COM ENCERRAMENTO EM JAN/2027.</p>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </>
+                            ) : (
+                                <div className="bg-[#1a2236]/40 rounded-[3rem] border border-slate-800 overflow-hidden animate-in shadow-2xl mb-10 text-left">
+                                    <div className="p-8 border-b border-slate-800 bg-[#1a2236]/80 flex justify-between items-center text-left">
+                                        <div className="flex items-center gap-5 text-left text-left text-left text-left">
+                                            <button onClick={() => { setActiveTab('dashboard'); setTaskFilter('all'); }} className="p-3 bg-[#0b1120] hover:bg-slate-800 rounded-2xl text-slate-400 hover:text-white transition-all shadow-xl text-left text-left">
+                                                <Icon name="arrow" className="rotate-180" size={20} />
+                                            </button>
+                                            <h3 className="text-xl font-black text-white uppercase italic tracking-tighter text-left leading-none text-left text-left">MANIFESTO COMPLETO (29 GATILHOS OPERACIONAIS)</h3>
+                                        </div>
+                                        <div className="text-[9px] font-black text-sky-400 bg-sky-500/10 px-5 py-2.5 rounded-xl border border-sky-500/20 uppercase tracking-[0.2em] shadow-inner text-left text-left text-left">
+                                            {filteredTasks.length} REGISTOS
+                                        </div>
+                                    </div>
+                                    <div className="overflow-x-auto p-4 custom-scrollbar text-left text-left text-left text-left text-left">
+                                        <table className="w-full text-left text-left text-left text-left">
+                                            <thead>
+                                                <tr className="bg-slate-900/40 text-[9px] font-black text-slate-500 uppercase tracking-[0.2em] border-b border-slate-800 text-left text-left text-left">
+                                                    <th className="px-10 py-6 w-16 text-center text-left text-left">STATUS</th>
+                                                    <th className="px-10 py-6 text-left text-left text-left text-left">DESCRIÇÃO DA ATIVIDADE</th>
+                                                    <th className="px-10 py-6 text-left text-left text-left text-left">ORGANIZAÇÃO</th>
+                                                    <th className="px-10 py-6 text-right text-left text-left">LIMITE OPERACIONAL</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody className="divide-y divide-slate-800/50 text-slate-300 font-medium text-sm text-left text-left text-left text-left">
+                                                {filteredTasks.map(task => (
+                                                    <tr key={task.id} className={`transition-all ${task.status === 'completed' ? 'opacity-40 bg-emerald-500/[0.01]' : 'hover:bg-sky-500/[0.03]'} text-left text-left text-left text-left`}>
+                                                        <td className="px-10 py-7 text-center text-left text-left text-left text-left">
+                                                            <button onClick={() => toggleTask(task.id)} className={`transition-colors ${task.status === 'completed' ? 'text-emerald-500' : 'text-slate-700 hover:text-sky-500'} text-left text-left`}>
+                                                                <Icon name={task.status === 'completed' ? "checkSquare" : "square"} size={22} />
+                                                            </button>
+                                                        </td>
+                                                        <td className="px-10 py-7 text-left text-left text-left text-left">
+                                                            <div className={`font-black uppercase tracking-tight transition-all ${task.status === 'completed' ? 'line-through text-slate-500' : 'text-slate-200'} text-left text-left`}>{task.title}</div>
+                                                            <div className="text-[9px] text-sky-500 font-black tracking-[0.2em] mt-1.5 uppercase italic leading-none text-left text-left">{task.cat} / {task.ref}</div>
+                                                        </td>
+                                                        <td className="px-10 py-7 text-[10px] uppercase font-black text-slate-400 text-left tracking-widest text-left text-left text-left">{task.resp}</td>
+                                                        <td className={`px-10 py-7 text-sm font-black text-right ${task.status === 'completed' ? 'text-emerald-500/50' : 'text-sky-500'} leading-none tracking-tighter text-left text-left`}>
+                                                            {new Date(task.deadline).toLocaleDateString('pt-PT')}
+                                                        </td>
+                                                    </tr>
+                                                ))}
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </div>
+                            )}
+                        </div>
+                    </main>
+                </div>
+            );
+        };
+
+        const Root = ReactDOM.createRoot(document.getElementById('root'));
+        Root.render(<App />);
+    </script>
+</body>
+</html>
